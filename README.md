@@ -4,6 +4,8 @@ An offline-first Flutter app for field agents to record shop visits. The visit l
 
 ## Run
 
+[Download the Android APK](https://github.com/devendrab-dev/fieldVisit/releases/download/V1.0.0/app-release.apk)
+
 ```sh
 flutter pub get
 flutter run
