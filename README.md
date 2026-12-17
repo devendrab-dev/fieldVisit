@@ -1,8 +1,6 @@
 # Field visits
 
-A small offline-first Flutter app for logging shop visits. Visits are written to Hive before upload, so the list remains available after app restarts and during network outages.
-
-The code stays in small layers: `domain/` contains the visit and repository contract, `data/` contains the Hive/network repository, `app/` contains Riverpod state and startup wiring, and `ui/` contains screens and widgets.
+An offline-first Flutter app for field agents to record shop visits. The visit list shows today's shops and each visit's sync status.
 
 ## Run
 
@@ -11,20 +9,41 @@ flutter pub get
 flutter run
 ```
 
-The app uses Riverpod 3 for visit and sync state, `hive_ce` for local records, and stores picked photos under the app documents directory in `visit_photos/`. iOS camera and photo library usage descriptions and Android internet permission are included in the platform configuration.
+Run the checks with:
 
-## Sync behavior
+```sh
+flutter test
+```
 
-New visits upload as `multipart/form-data` when a network is available. Pending visits are checked at startup and when connectivity returns. A failed upload is not retried on a timer: transient failures retry after connectivity returns or when the user taps Sync now, and the visit row offers a manual retry. Client errors are not retried automatically. Uploads include the visit's stable `Idempotency-Key`. Photos are attached only when the saved file still exists; the local copy remains available for display and future retries. Visits left in `syncing` after an interrupted process are picked up on the next app launch.
+## Offline visits and photos
 
-The default demo endpoint is `https://httpbin.org/post`. To point the app at a backend, pass a compile-time URL:
+Visits are saved in `hive_ce` before upload and remain available after restarting the app. Each record keeps its sync status, attempt count, next retry time, and idempotency key. Older or incomplete Hive maps load with safe defaults.
+
+Use **Take photo** or **Choose photo** on the visit form. The app copies the selected image into `visit_photos/` inside the application documents directory and stores the file path with the visit, not the image bytes. If the saved file is missing, it is skipped during upload and the UI shows a fallback.
+
+The app includes the iOS camera and photo-library usage descriptions and Android internet permission.
+
+## Sync
+
+Visits upload as `multipart/form-data` with an `Idempotency-Key` header. The photo is attached only when its saved file still exists. Sync is attempted when the app starts, when connectivity returns, after logging a visit while online, or when the user taps **Sync now**. A failed visit can also be retried from its row.
+
+Retryable network and server failures stay marked as failed and are eligible for a retry on a later sync trigger. Client errors are not retried automatically. The current app does not run a timed exponential-backoff retry; adding a capped backoff timer with jitter is a next step.
+
+The demo endpoint is `https://httpbin.org/post`. Set `VISIT_UPLOAD_URL` at build time to use another endpoint:
 
 ```sh
 flutter run --dart-define=VISIT_UPLOAD_URL=https://your-host.example/visits
 ```
 
-The endpoint should accept the visit fields and optional `photo` multipart field and honor `Idempotency-Key`. A production version should add authentication, server-side idempotency, upload limits, and focused tests for recovery and retry behavior.
+The endpoint must accept the visit fields and optional `photo` multipart field and honor `Idempotency-Key`. The demo endpoint does not provide a production visit service or authentication.
+
+## Structure
+
+- `lib/domain/` contains the visit model and repository contract.
+- `lib/data/` contains Hive storage, photo persistence, and HTTP upload in one repository.
+- `lib/app/` wires dependencies and manages visit and sync state with Riverpod.
+- `lib/ui/` contains the visit list and visit form.
 
 ## Next
 
-I would add tests around Hive migration/fallback behavior and sync retry scheduling, then replace the demo endpoint with the field service's authenticated API.
+I would add capped exponential backoff with jitter, then connect an authenticated field-service endpoint and add focused tests for sync failure and retry behavior.
